@@ -1,5 +1,6 @@
 plugins {
     id("java")
+    id("com.gradleup.shadow") version "9.4.2"
 }
 
 group = "bro.maks"
@@ -26,13 +27,18 @@ dependencies {
     // If your plugin uses other libraries, add them as 'implementation("groupId:artifactId:version")'
     // For example:
     // implementation("com.google.guava:guava:32.1.3-jre")
+
+    implementation(platform("software.amazon.awssdk:bom:2.20.56"))
+    implementation("software.amazon.awssdk:s3")
+
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.17.2")
     testImplementation(platform("org.junit:junit-bom:5.10.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
 }
 
 // Task to copy the built JAR directly to the local development server.
 tasks.register<Copy>("deployPlugin") {
-    from(tasks.jar.map { it.archiveFile.get().asFile })
+    from(tasks.shadowJar.map { it.archiveFile.get().asFile })
     into(layout.projectDirectory.dir("server/plugins"))
     rename { "YourMusic.jar" }
 }

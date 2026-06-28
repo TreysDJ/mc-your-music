@@ -43,3 +43,11 @@ bin/
 
 ### Local Minecraft development server ###
 server/
+
+### Plugin generated artifacts ###
+generated-resource-packs/
+generated-data-packs/
+yt_dlp/
+info_dict.json
+/pack.mcmeta
+cookies.txt
