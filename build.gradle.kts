@@ -1,19 +1,28 @@
+buildscript {
+    repositories {
+        mavenCentral()
+    }
+    dependencies {
+        classpath("org.postgresql:postgresql:42.7.12")
+        classpath("org.flywaydb:flyway-database-postgresql:12.10.0")
+    }
+}
+
 plugins {
     id("java")
     id("com.gradleup.shadow") version "9.4.2"
+    id("org.flywaydb.flyway") version "12.10.0"
 }
 
 group = "bro.maks"
 version = "0.0.1"
 
-// Match the recommended runtime for the targeted Paper version.
 java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(25))
 }
 
 repositories {
-    // Define where Gradle should look for your dependencies
-    mavenCentral() // Standard Maven central repository
+    mavenCentral()
     maven {
         name = "papermc"
         url = uri("https://repo.papermc.io/repository/maven-public/")
@@ -21,29 +30,24 @@ repositories {
 }
 
 dependencies {
-    // Define your project's dependencies
-    // 'compileOnly' is equivalent to Maven's 'provided' scope
     compileOnly("io.papermc.paper:paper-api:26.1.2.build.+")
-    // If your plugin uses other libraries, add them as 'implementation("groupId:artifactId:version")'
-    // For example:
-    // implementation("com.google.guava:guava:32.1.3-jre")
 
     implementation(platform("software.amazon.awssdk:bom:2.20.56"))
     implementation("software.amazon.awssdk:s3")
-
+    implementation("org.postgresql:postgresql:42.7.12")
     implementation("com.fasterxml.jackson.core:jackson-databind:2.17.2")
+    implementation("com.zaxxer:HikariCP:5.1.0")
+
     testImplementation(platform("org.junit:junit-bom:5.10.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
 }
 
-// Task to copy the built JAR directly to the local development server.
 tasks.register<Copy>("deployPlugin") {
     from(tasks.shadowJar.map { it.archiveFile.get().asFile })
     into(layout.projectDirectory.dir("server/plugins"))
     rename { "YourMusic.jar" }
 }
 
-// Make each build deploy the plugin to the local development server.
 tasks.build {
     dependsOn("deployPlugin")
 }
@@ -61,4 +65,10 @@ tasks.register<Exec>("runServer") {
 
 tasks.test {
     useJUnitPlatform()
+}
+
+flyway {
+    url = "jdbc:postgresql://localhost:5433/mydb"
+    user = "postgres"
+    password = "mysecretpassword"
 }

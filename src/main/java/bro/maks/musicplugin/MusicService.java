@@ -4,10 +4,12 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Path;
+import java.sql.*;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+import bro.maks.musicplugin.sql.MusicRepository;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
@@ -43,6 +45,7 @@ public final class MusicService {
     private final ZipFolderService zipFolderService;
     private final ObjectStorageService objectStorageService;
     private final DataPackService dataPackService;
+    private final MusicRepository musicRepository;
 
     private final NamespacedKey creatorNameKey;
     private final NamespacedKey creatorIdKey;
@@ -52,13 +55,14 @@ public final class MusicService {
     private final NamespacedKey soundIdKey;
     private final NamespacedKey durationKey;
 
-    public MusicService(Plugin plugin, ResourcePackService resourcePackService, YtDlpService ytDlpService, ZipFolderService zipFolderService, ObjectStorageService objectStorageService, DataPackService dataPackService) {
+    public MusicService(Plugin plugin, ResourcePackService resourcePackService, YtDlpService ytDlpService, ZipFolderService zipFolderService, ObjectStorageService objectStorageService, DataPackService dataPackService, MusicRepository musicRepository) {
         this.plugin = Objects.requireNonNull(plugin);
         this.resourcePackService = resourcePackService;
         this.ytDlpService = ytDlpService;
         this.zipFolderService = zipFolderService;
         this.objectStorageService = objectStorageService;
         this.dataPackService = dataPackService;
+        this.musicRepository = musicRepository;
 
         this.creatorNameKey = new NamespacedKey(plugin, "creator_name");
         this.creatorIdKey = new NamespacedKey(plugin, "creator_UUID");
@@ -110,7 +114,9 @@ public final class MusicService {
 
                             Bukkit.getScheduler().runTask(plugin, () -> {
                                 UUID playerId = player.getUniqueId();
+                                musicRepository.insertIntoRecordsBase(title, duration, player.getName());
                                 giveDisc(playerId, uploadedPackURL, sha1Hash, musicId, soundId, title, creatorPlayerName, min, seconds, duration);
+                                musicRepository.insertIntoRecordsBase(title, duration, player.getName());
                             });
                         });
                     });
