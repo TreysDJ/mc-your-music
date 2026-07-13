@@ -11,10 +11,10 @@ import java.util.zip.ZipOutputStream;
 import org.jetbrains.annotations.NotNull;
 
 public class ZipFolderService {
-    public File toZip(@NotNull Path srcPath, @NotNull Path destPath, @NotNull String musicId) {
+    public File toZip(@NotNull Path srcPath, @NotNull Path destPath, @NotNull Integer musicId) {
         Objects.requireNonNull(musicId);
 
-        File srcFolder = srcPath.resolve(musicId).toFile();
+        File srcFolder = srcPath.resolve(String.valueOf(musicId)).toFile();
         File destZipFile = destPath.resolve(musicId + ".zip").toFile();
 
         try {

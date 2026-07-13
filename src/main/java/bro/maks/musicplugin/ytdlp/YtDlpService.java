@@ -24,7 +24,7 @@ public class YtDlpService {
     }
 
     @NotNull
-    public Path downloadAudio(@NotNull String link, @NotNull String musicID) {
+    public Path downloadAudio(@NotNull String link, @NotNull Integer musicID) {
         Objects.requireNonNull(link);
         Objects.requireNonNull(musicID);
 
@@ -37,7 +37,7 @@ public class YtDlpService {
                 "--audio-format",
                 "vorbis",
                 "-o",
-                musicID,
+                String.valueOf(musicID),
                 link
         );
 

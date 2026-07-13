@@ -2,6 +2,7 @@ package bro.maks.musicplugin.command;
 
 import bro.maks.musicplugin.sql.MusicRepository;
 import com.mojang.brigadier.Command;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -20,7 +21,7 @@ public class UpdateRecordsCommand {
 
     public LiteralArgumentBuilder<CommandSourceStack> createCommand() {
         return Commands.literal("update")
-                .then(Commands.argument("old_title", StringArgumentType.string())
+                .then(Commands.argument("id", IntegerArgumentType.integer())
                         .then(Commands.argument("new_title", StringArgumentType.string())
                                 .executes(this::runAddCommand)));
     }
@@ -34,9 +35,9 @@ public class UpdateRecordsCommand {
             return Command.SINGLE_SUCCESS;
         }
 
-        String oldTitle = StringArgumentType.getString(ctx, "cur_title");
+        int id = IntegerArgumentType.getInteger(ctx, "id");
         String newTitle = StringArgumentType.getString(ctx, "new_title");
-        musicRepository.updateRecord(player, oldTitle, newTitle);
+        musicRepository.updateRecord(player.getName(), id, newTitle);
         return Command.SINGLE_SUCCESS;
     }
 }

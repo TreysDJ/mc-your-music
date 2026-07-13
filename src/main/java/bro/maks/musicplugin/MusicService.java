@@ -74,8 +74,8 @@ public final class MusicService {
     }
 
     public void add(Player player, String link, String title, Integer duration) throws IOException, InterruptedException {
-        String musicId = generateMusicId();
-        String soundId = MusicPluginIds.soundEventId(MusicPluginIds.TEST_SLOT_ID);
+        int musicId = musicRepository.nextId();
+        String soundId = MusicPluginIds.soundEventId(musicId);
 
         String creatorPlayerName = player.getName();
 
@@ -105,19 +105,13 @@ public final class MusicService {
                     String sha1Hash = ResourcePackHasher.sha1Hex(zipResourcePack);
 
                     Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-                        dataPackService.writeJukeboxSong(musicId, title, duration);
-                        logger.info("Data pack updated: musicId={}", musicId);
+                        URI uploadedPackURL = objectStorageService.upload(zipResourcePack, "application/zip", zipResourcePack.getName());
+                        logger.info("Resource pack uploaded: musicId={}, url={}", musicId, uploadedPackURL);
 
-                        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-                            URI uploadedPackURL = objectStorageService.upload(zipResourcePack, "application/zip", zipResourcePack.getName());
-                            logger.info("Resource pack uploaded: musicId={}, url={}", musicId, uploadedPackURL);
-
-                            Bukkit.getScheduler().runTask(plugin, () -> {
-                                UUID playerId = player.getUniqueId();
-                                musicRepository.insertIntoRecordsBase(title, duration, player.getName());
-                                giveDisc(playerId, uploadedPackURL, sha1Hash, musicId, soundId, title, creatorPlayerName, min, seconds, duration);
-                                musicRepository.insertIntoRecordsBase(title, duration, player.getName());
-                            });
+                        Bukkit.getScheduler().runTask(plugin, () -> {
+                            UUID playerId = player.getUniqueId();
+                            musicRepository.insertIntoRecordsBase(musicId, title, duration, player.getName());
+                            giveDisc(playerId, uploadedPackURL, sha1Hash, musicId, soundId, title, creatorPlayerName, min, seconds, duration);
                         });
                     });
                 });
@@ -128,7 +122,7 @@ public final class MusicService {
     private void giveDisc(@NotNull UUID playerId,
                           @NotNull URI uploadedPackURL,
                           @NotNull String sha1Hash,
-                          @NotNull String musicId,
+                          @NotNull Integer musicId,
                           @NotNull String soundId,
                           @NotNull String title,
                           @NotNull String creatorPlayerName,
@@ -170,7 +164,7 @@ public final class MusicService {
         ItemMeta meta = record.getItemMeta();
 
         JukeboxPlayableComponent jukeboxPlayable = meta.getJukeboxPlayable();
-        NamespacedKey songKey = new NamespacedKey(MusicPluginIds.NAMESPACE, MusicPluginIds.TEST_SLOT_ID);
+        NamespacedKey songKey = new NamespacedKey(MusicPluginIds.NAMESPACE, String.valueOf(musicId));
         boolean songPresent = Registry.JUKEBOX_SONG.get(songKey) != null;
         logger.info("Checking jukebox song registry: key={}, present={}", songKey, songPresent);
         if (!songPresent) {
@@ -214,7 +208,7 @@ public final class MusicService {
 
         dataContainer.set(
                 musicIdKey,
-                PersistentDataType.STRING,
+                PersistentDataType.INTEGER,
                 musicId
         );
 
@@ -265,9 +259,9 @@ public final class MusicService {
                 PersistentDataType.STRING
         );
 
-        String musicId = meta.getPersistentDataContainer().get(
+        Integer musicId = meta.getPersistentDataContainer().get(
                 musicIdKey,
-                PersistentDataType.STRING
+                PersistentDataType.INTEGER
         );
 
         if (musicId == null) {
@@ -288,11 +282,6 @@ public final class MusicService {
         player.sendMessage(ChatColor.YELLOW + "Трек: " + ChatColor.WHITE + title);
         player.sendMessage(ChatColor.YELLOW + "ID трека: " + ChatColor.WHITE + soundId);
         player.sendMessage(ChatColor.YELLOW + "Длительность " + ChatColor.WHITE + duration);
-    }
-
-    private static String generateMusicId() {
-        UUID id = UUID.randomUUID();
-        return "track_" + id.toString().replace("-", "");
     }
 
     private static String getMinCaseForm(int min) {

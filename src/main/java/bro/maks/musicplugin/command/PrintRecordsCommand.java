@@ -1,6 +1,7 @@
 package bro.maks.musicplugin.command;
 
 import bro.maks.musicplugin.sql.MusicRepository;
+import bro.maks.musicplugin.sql.TrackData;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -10,6 +11,8 @@ import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
+
+import java.util.List;
 
 public class PrintRecordsCommand {
     private final MusicRepository musicRepository;
@@ -33,7 +36,11 @@ public class PrintRecordsCommand {
         }
 
         player.sendPlainMessage(ChatColor.WHITE + "СПИСОК ПЛАСТИНОК:");
-        musicRepository.printRecords(player);
+        List<TrackData> records = musicRepository.printRecords(player.getName());
+
+        for (TrackData track : records) {
+            player.sendMessage("ID: " + track.getId() + " | Название: " + track.getTitle() + ", длительность: " + track.getDuration());
+        }
         return Command.SINGLE_SUCCESS;
     }
 }

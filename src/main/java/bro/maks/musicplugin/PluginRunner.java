@@ -20,6 +20,7 @@ import javax.sql.DataSource;
 import java.net.URI;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Objects;
 
 public class PluginRunner extends JavaPlugin {
     private HikariDataSource config;
@@ -36,7 +37,7 @@ public class PluginRunner extends JavaPlugin {
         this.config = new HikariDataSource(config);
 
         Bukkit.getPluginManager().registerEvents(new PlayerJoinListener(), this);
-        Path pluginFolder = Paths.get("/Users/dmitryalexandrov/IdeaProjects/maks/mc-your-music");
+        Path pluginFolder = Paths.get("C:/Users/Blinky/IdeaProjects/mc-your-music");
 
         Path srcResourcePackFolder = pluginFolder.resolve("generated-resource-packs");
         Path dstResourcePackFolder = pluginFolder.resolve("server");
@@ -62,7 +63,9 @@ public class PluginRunner extends JavaPlugin {
 
         ObjectStorageService objectStorageService = new ObjectStorageService(
                 endpointProvider,
-                "mc-your-music"
+                Objects.requireNonNull(System.getenv("S3_BUCKET")),
+                Objects.requireNonNull(System.getenv("S3_ACCESS_KEY_ID")),
+                Objects.requireNonNull(System.getenv("S3_SECRET_ACCESS_KEY"))
         );
 
         MusicRepository musicRepository = new MusicRepository(this.config);

@@ -21,14 +21,16 @@ public class ObjectStorageService {
     private final S3Client s3Client;
 
     public ObjectStorageService(@NotNull S3EndpointProvider endpointProvider,
-                                @NotNull String bucketName) {
+                                @NotNull String bucketName,
+                                @NotNull String accessKeyId,
+                                @NotNull String secretAccessKey) {
         this.endpointProvider = Objects.requireNonNull(endpointProvider);
         this.bucketName = Objects.requireNonNull(bucketName);
-        String AWS_ACCESS_KEY_ID = Objects.requireNonNull(System.getenv("AWS_ACCESS_KEY_ID"), "AWS_ACCESS_KEY_ID must be provided");
-        String AWS_SECRET_ACCESS_KEY = Objects.requireNonNull(System.getenv("AWS_SECRET_ACCESS_KEY"), "AWS_SECRET_ACCESS_KEY must be provided");
+
+
         AwsBasicCredentials credentials = AwsBasicCredentials.create(
-                AWS_ACCESS_KEY_ID,
-                AWS_SECRET_ACCESS_KEY
+                accessKeyId,
+                secretAccessKey
         );
         this.s3Client = S3Client.builder()
                 .credentialsProvider(StaticCredentialsProvider.create(credentials))

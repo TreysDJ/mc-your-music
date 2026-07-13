@@ -3,6 +3,7 @@ package bro.maks.musicplugin.datapack;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.Objects;
 
 import org.bukkit.Bukkit;
@@ -32,7 +33,9 @@ public class DataPackService {
         try {
             Files.createDirectories(packFolder);
             writePackMcMeta(packFolder);
-            writeJukeboxSoundJSON(packFolder, MusicPluginIds.TEST_SLOT_ID, "YourMusic test slot", 480);
+            for (int i = 1; i <= 1024; i++) {
+                writeJukeboxSoundJSON(packFolder, i, "YourMusic test slot", 480);
+            }
         } catch (IOException e) {
             throw new RuntimeException("Couldn't create persistent datapack:" + packFolder, e);
         }
@@ -51,19 +54,6 @@ public class DataPackService {
         } else {
             logger.info("Datapack is already enabled: {}", packId);
         }
-    }
-
-    public void writeJukeboxSong(@NotNull String musicId, @NotNull String title, @NotNull Integer duration) {
-        Objects.requireNonNull(musicId);
-        Objects.requireNonNull(title);
-        Objects.requireNonNull(duration);
-
-        Path packFolder = persistentDataPackFolder();
-        if (!Files.isDirectory(packFolder)) {
-            throw new IllegalStateException("Persistent datapack is not initialized: " + packFolder);
-        }
-
-        writeJukeboxSoundJSON(packFolder, MusicPluginIds.TEST_SLOT_ID, title, duration);
     }
 
     private void writePackMcMeta(@NotNull Path dataPackFolder) {
@@ -88,7 +78,7 @@ public class DataPackService {
         }
     }
 
-    private void writeJukeboxSoundJSON(@NotNull Path dataPackFolder, @NotNull String musicId, @NotNull String title, @NotNull Integer duration) {
+    private void writeJukeboxSoundJSON(@NotNull Path dataPackFolder, @NotNull Integer musicId, @NotNull String title, @NotNull Integer duration) {
         Path jukeboxSoundFolder = dataPackFolder
                 .resolve("data")
                 .resolve(MusicPluginIds.NAMESPACE)
@@ -108,13 +98,13 @@ public class DataPackService {
                   "description": {
                     "text": "%s"
                   },
-                  "length_in_seconds": %.1f,
+                  "length_in_seconds": %d.0,
                   "comparator_output": 1
                 }
-                """.formatted(MusicPluginIds.soundEventId(musicId), escapeJson(title), (double) duration);
+                """.formatted(MusicPluginIds.soundEventId(musicId), escapeJson(title), duration);
 
         try {
-            Files.writeString(jukeboxSoundFolder.resolve(musicId + ".json"), jukeboxSongJson);
+            Files.writeString(jukeboxSoundFolder.resolve(musicId + ".json"), jukeboxSongJson, StandardOpenOption.CREATE);
         } catch (IOException e) {
             throw new RuntimeException("Couldn't write jukebox soundJSON", e);
         }

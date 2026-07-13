@@ -19,12 +19,12 @@ public class ResourcePackService {
         this.dstResourcePackFolder = Objects.requireNonNull(dstResourcePackFolder);
     }
 
-    public void createTrackPack(@NotNull String musicId, @NotNull Path oggFile) {
+    public void createTrackPack(@NotNull Integer musicId, @NotNull Path oggFile) {
         Objects.requireNonNull(musicId);
         Objects.requireNonNull(oggFile);
 
         Path packFolder = srcResourcePackFolder
-                .resolve(musicId);
+                .resolve(String.valueOf(musicId));
 
         try {
             Files.createDirectories(packFolder);
@@ -37,9 +37,7 @@ public class ResourcePackService {
         copySoundFile(packFolder, musicId, oggFile);
     }
 
-    public void writePackMC(@NotNull Path packFolder) {
-        Objects.requireNonNull(packFolder);
-
+    private void writePackMC(Path packFolder) {
         String packmc = """
                 {
                   "pack": {
@@ -57,10 +55,7 @@ public class ResourcePackService {
         }
     }
 
-    public void writeSoundJSON(@NotNull Path packFolder, @NotNull String musicId) {
-        Objects.requireNonNull(packFolder);
-        Objects.requireNonNull(musicId);
-
+    private void writeSoundJSON(Path packFolder, int musicId) {
         Path namespaceFolder = packFolder
                 .resolve("assets")
                 .resolve(MusicPluginIds.NAMESPACE);
@@ -82,7 +77,7 @@ public class ResourcePackService {
                         ]
                     }
                 }
-                """.formatted(MusicPluginIds.soundEventName(MusicPluginIds.TEST_SLOT_ID), MusicPluginIds.NAMESPACE, musicId);
+                """.formatted(MusicPluginIds.soundEventName(musicId), MusicPluginIds.NAMESPACE, musicId);
 
         try {
             Files.writeString(namespaceFolder.resolve("sounds.json"), soundJSON);
@@ -91,11 +86,7 @@ public class ResourcePackService {
         }
     }
 
-    private void copySoundFile(@NotNull Path packFolder, @NotNull String musicId, @NotNull Path oggFile) {
-        Objects.requireNonNull(packFolder);
-        Objects.requireNonNull(musicId);
-        Objects.requireNonNull(oggFile);
-
+    private void copySoundFile(Path packFolder, int musicId, Path oggFile) {
         if (!Files.isRegularFile(oggFile)) {
             try {
                 throw new IOException("Ogg file does not exist or is not a file: " + oggFile);
