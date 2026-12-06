@@ -25,6 +25,7 @@ public class MusicRootCommand {
     public LiteralArgumentBuilder<CommandSourceStack> createCommand() {
         return Commands.literal("music")
                 .then(add.createCommand())
+                .then(add.createImportCommand())
                 .then(infoRecord.createCommand())
                 .then(infoMedia.createCommand())
                 .then(printRecords.createCommand())

@@ -3,6 +3,7 @@ package bro.maks.musicplugin.ZipArchive;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Objects;
 import java.util.zip.ZipEntry;
@@ -18,6 +19,7 @@ public class ZipFolderService {
         File destZipFile = destPath.resolve(musicId + ".zip").toFile();
 
         try {
+            Files.createDirectories(destPath);
             zipFolder(srcFolder, destZipFile);
         } catch (Exception e) {
             throw new RuntimeException("Couldn't call zipFolder", e);

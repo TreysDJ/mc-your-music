@@ -1,17 +1,8 @@
-buildscript {
-    repositories {
-        mavenCentral()
-    }
-    dependencies {
-        classpath("org.postgresql:postgresql:42.7.12")
-        classpath("org.flywaydb:flyway-database-postgresql:12.10.0")
-    }
-}
+import java.io.File
 
 plugins {
     id("java")
     id("com.gradleup.shadow") version "9.4.2"
-    id("org.flywaydb.flyway") version "12.10.0"
 }
 
 group = "bro.maks"
@@ -32,11 +23,12 @@ repositories {
 dependencies {
     compileOnly("io.papermc.paper:paper-api:26.1.2.build.+")
 
-    implementation(platform("software.amazon.awssdk:bom:2.20.56"))
-    implementation("software.amazon.awssdk:s3")
-    implementation("org.postgresql:postgresql:42.7.12")
+    implementation("org.xerial:sqlite-jdbc:3.51.3.0")
+    runtimeOnly("org.postgresql:postgresql:42.7.12")
+    implementation("org.apache.commons:commons-compress:1.28.0")
+    implementation("org.tukaani:xz:1.10")
+    implementation("org.gagravarr:vorbis-java-core:0.8")
     implementation("com.fasterxml.jackson.core:jackson-databind:2.17.2")
-    implementation("com.zaxxer:HikariCP:5.1.0")
 
     testImplementation(platform("org.junit:junit-bom:5.10.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
@@ -57,9 +49,16 @@ tasks.register<Exec>("runServer") {
     description = "Build the plugin and start the local Paper development server."
     dependsOn(tasks.build)
 
-    workingDir(layout.projectDirectory.dir("server"))
+    val serverDirectory = layout.projectDirectory.dir("server")
+    val toolsDirectory = serverDirectory.dir("tools").asFile
+    val pathKey = environment.keys.firstOrNull { it.equals("PATH", ignoreCase = true) } ?: "PATH"
+    val searchPath = listOfNotNull(toolsDirectory.absolutePath, environment[pathKey]?.toString())
+        .joinToString(File.pathSeparator)
+    environment(pathKey, searchPath)
+
+    workingDir(serverDirectory)
     executable("java")
-    args("-Xms1G", "-Xmx2G", "-jar", "paper.jar", "--nogui")
+    args("-Xms1G", "-Xmx2G", "-jar", "yourmusic.jar", "--nogui")
     standardInput = System.`in`
 }
 
@@ -67,8 +66,9 @@ tasks.test {
     useJUnitPlatform()
 }
 
-flyway {
-    url = "jdbc:postgresql://localhost:5433/mydb"
-    user = "postgres"
-    password = "mysecretpassword"
+tasks.shadowJar {
+    mergeServiceFiles()
+    filesMatching("META-INF/services/**") {
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    }
 }

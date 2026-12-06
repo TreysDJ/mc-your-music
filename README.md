@@ -1,67 +1,49 @@
-# mc-your-music
+# YourMusic
 
-Use your own music in Minecraft.
+YourMusic превращает аудио из интернета и файлы Ogg Vorbis в музыкальные пластинки Minecraft. Плагин устанавливается на сервер Paper, а игроки получают аудио, когда принимают серверный ресурспак в Minecraft.
 
-## Requirements
+## Установка
 
-- Java 25
+1. Установите Paper для Minecraft **26.1.2** и **Java 25**. [Скачать Paper](https://papermc.io/downloads/paper)
+2. Остановите Paper, положите файл `-all.jar` в папку `plugins/` и запустите сервер. [Скачать YourMusic](https://github.com/TreysDJ/mc-your-music/releases)
+3. Зайдите на сервер, выполните `/music add "<ссылка на аудио>" название`, примите ресурспак, приятного прослушивания!)
 
-If you use [mise](https://mise.jdx.dev/), install the configured Java version:
 
-```shell
-mise install
+Максимальная длительность трека - 10 минут. Если сайт требует cookies, установите расширение Cookie-editor на ваш браузер, экспортируйте файл в формате Netscape, положите `cookies.txt` в `plugins/YourMusic/yt_dlp/` и храните этот файл в закрытом доступе.
+
+Если YouTube отвечает `HTTP 429`, попробуйте позже. Если он также требует вход, администратор может добавить или обновить `cookies.txt` в формате Netscape и повторить команду. Плагин проверяет наличие файла при каждом запросе, поэтому после его добавления перезапуск не нужен. Если запрос всё равно отклоняется, используйте другой источник или импортируйте готовый OGG. [Инструкция yt-dlp по cookies YouTube](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies)
+
+## Игра с друзьями через Radmin VPN
+
+1. Создайте частную сеть в Radmin VPN и пригласите друзей в эту же сеть. [Инструкция Radmin VPN](https://www.radmin-vpn.com/help/)
+2. На компьютере хоста запустите отдельный сервер Paper 26.1.2 с Java 25 и установите YourMusic по инструкции выше. Функция «Открыть для сети» в одиночном мире запускает встроенный сервер Minecraft, который не загружает плагины Paper.
+3. Друзья подключаются в Minecraft Java Edition 26.1.2 по IP хоста из окна Radmin VPN и игровому порту. Например, `26.12.34.56:25565`. Игрокам достаточно принять серверный ресурспак при его появлении.
+4. Если другие игроки могут зайти, но ресурспак не скачивается, проверьте, что брандмауэр Windows на хосте разрешает входящий TCP на порту ресурспаков (`8080` по умолчанию) через интерфейс Radmin VPN. Если они не могут подключиться к серверу, проверьте также игровой порт (`25565` по умолчанию).
+
+Если друзья подключаются по IP из Radmin VPN, YourMusic использует этот же IP для раздачи ресурспаков. Обычно `storage.local-http.public-url` можно оставить пустым. Если нужно задать адрес вручную, укажите, например, `http://26.12.34.56:8080` с адресом вашего хоста. Для подключения через общую сеть Radmin VPN проброс портов на роутере не требуется.
+
+## Импорт файла
+
+Админ сервера может положить файл Ogg Vorbis в `plugins/YourMusic/import/` и выполнить в игре `/music import "название.ogg" название`. При необходимости создайте папку `import`. Плагин читает файл средствами Java, поэтому импорт работает и на хостингах, где запрещён запуск внешних программ. Чтобы отключить автоматическую загрузку медиапрограмм, укажите `media.auto-install: false` в конфиге плагина.
+
+## Раздача ресурспаков по сети
+
+По умолчанию плагин раздаёт ресурспаки по адресу, через который игрок подключился, на HTTP-порту `8080`. Игрокам должен быть доступен и этот порт, и порт Minecraft. Если на хостинге, за обратным прокси или при пробросе порта нужен другой адрес, укажите доступный игрокам базовый URL с `http://` или `https://` в параметре `storage.local-http.public-url` файла `plugins/YourMusic/config.yml`. Если порт `8080` занят, задайте свободный порт в `storage.local-http.port`.
+
+## Дальность звучания пластинок
+
+Громкость плавно падает с расстоянием до проигрывателя. По умолчанию пластинку слышно в радиусе 40 блоков. В `plugins/YourMusic/config.yml` можно задать `playback.radius-blocks` от 1 до 64. После изменения перезапустите Paper, примите обновлённый ресурспак и снова вставьте пластинку.
+
+## Запуск и сборка из исходников
+
+Установите Java 25. Если используете mise, выполните `mise install` в корне репозитория. [Документация mise](https://mise.jdx.dev/)
+
+Для локальной разработки сохраните JAR Paper 26.1.2 как `server/yourmusic.jar` и выполните в PowerShell следующую команду.
+
+```powershell
+.\gradlew.bat runServer
 ```
 
-To activate the configured Java version automatically when entering the
-repository, add this to `~/.zshrc` once and restart your shell:
+На Linux и macOS используйте `./gradlew runServer`. Команда соберёт плагин и скопирует его в `server/plugins/`. После первого запуска Paper укажите `eula=true` в `server/eula.txt`, если принимаете условия EULA. Запустите сервер снова и подключитесь к `localhost:25565`.
 
-```shell
-eval "$(mise activate zsh)"
-```
-
-## Local development server
-
-Keep the local development server inside the ignored `server/` directory:
-
-```text
-server/
-├── paper.jar
-└── plugins/
-```
-
-Download a Paper server JAR for Minecraft 26.1.2 or newer and save it as
-`server/paper.jar`. Then build the plugin, deploy it, and start the local server
-from the repository root:
-
-```shell
-./gradlew runServer
-```
-
-On the first launch, Paper creates `eula.txt` and exits. Read the EULA, set
-`eula=true` in `server/eula.txt`, and run `./gradlew runServer` again. Connect
-from Minecraft at `localhost:25565`.
-
-## Development workflow
-
-The `runServer` task builds the plugin and copies it to
-`server/plugins/YourMusic.jar` before launching Paper with Java 25. After
-changing code, enter `stop` in the Paper server console and run:
-
-```shell
-./gradlew runServer
-```
-
-Use a full server restart during development instead of a plugin reload command.
-
-To build and deploy the plugin without launching Paper:
-
-```shell
-./gradlew build
-```
-
-To launch Paper directly as a fallback:
-
-```shell
-cd server
-java -Xms1G -Xmx2G -jar paper.jar --nogui
-```
+Для сборки JAR, который можно передать другим администраторам, выполните `.\gradlew.bat shadowJar` на Windows или `./gradlew shadowJar` на Linux и macOS. К релизу на GitHub прикрепите файл `build/libs/mc-your-music-<version>-all.jar`.

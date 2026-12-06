@@ -13,4 +13,8 @@ public final class MusicPluginIds {
     public static String soundEventId(int musicId) {
         return NAMESPACE + ":" + soundEventName(musicId);
     }
+
+    public static String songTitleKey(int musicId) {
+        return "jukebox_song." + NAMESPACE + "." + musicId;
+    }
 }
