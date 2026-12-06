@@ -1,6 +1,7 @@
 package bro.maks.musicplugin.command;
 
 import bro.maks.musicplugin.sql.MusicRepository;
+import bro.maks.musicplugin.MusicTasks;
 import bro.maks.musicplugin.sql.TrackData;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -16,9 +17,11 @@ import java.util.List;
 
 public class PrintRecordsCommand {
     private final MusicRepository musicRepository;
+    private final MusicTasks tasks;
 
-    public PrintRecordsCommand(MusicRepository musicRepository) {
+    public PrintRecordsCommand(MusicRepository musicRepository, MusicTasks tasks) {
         this.musicRepository = musicRepository;
+        this.tasks = tasks;
     }
 
     public LiteralArgumentBuilder<CommandSourceStack> createCommand() {
@@ -35,12 +38,17 @@ public class PrintRecordsCommand {
             return Command.SINGLE_SUCCESS;
         }
 
-        player.sendPlainMessage(ChatColor.WHITE + "СПИСОК ПЛАСТИНОК:");
-        List<TrackData> records = musicRepository.printRecords(player.getName());
-
-        for (TrackData track : records) {
-            player.sendMessage("ID: " + track.getId() + " | Название: " + track.getTitle() + ", длительность: " + track.getDuration());
-        }
+        var playerId = player.getUniqueId();
+        String playerName = player.getName();
+        tasks.submit(player, () -> {
+            List<TrackData> records = musicRepository.printRecords(playerName);
+            tasks.reply(playerId, online -> {
+                online.sendPlainMessage(ChatColor.WHITE + "СПИСОК ПЛАСТИНОК:");
+                for (TrackData track : records) {
+                    online.sendMessage("ID: " + track.getId() + " | Название: " + track.getTitle() + ", длительность: " + track.getDuration());
+                }
+            });
+        });
         return Command.SINGLE_SUCCESS;
     }
 }

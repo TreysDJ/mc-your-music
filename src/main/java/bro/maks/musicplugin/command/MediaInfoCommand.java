@@ -11,15 +11,18 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 
 import bro.maks.musicplugin.ytdlp.MediaInfo;
+import bro.maks.musicplugin.MusicTasks;
 import bro.maks.musicplugin.ytdlp.YtDlpService;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.Commands;
 
 public class MediaInfoCommand {
     private final YtDlpService ytDlpService;
+    private final MusicTasks tasks;
 
-    public MediaInfoCommand(YtDlpService ytDlpService) {
+    public MediaInfoCommand(YtDlpService ytDlpService, MusicTasks tasks) {
         this.ytDlpService = ytDlpService;
+        this.tasks = tasks;
     }
 
     public LiteralArgumentBuilder<CommandSourceStack> createCommand() {
@@ -38,10 +41,15 @@ public class MediaInfoCommand {
             sender.sendPlainMessage("Только игроки могут получать информацию о медиа");
             return Command.SINGLE_SUCCESS;
         }
-        MediaInfo info = ytDlpService.getInfo(link);
-        player.sendMessage(ChatColor.YELLOW + "Автор: " + ChatColor.WHITE + info.getAutor());
-        player.sendMessage(ChatColor.YELLOW + "Название: " + ChatColor.WHITE + info.getTitle());
-        player.sendMessage(ChatColor.YELLOW + "Длительность: " + ChatColor.WHITE + info.getDuration());
+        var playerId = player.getUniqueId();
+        tasks.submit(player, () -> {
+            MediaInfo info = ytDlpService.getInfo(link);
+            tasks.reply(playerId, online -> {
+                online.sendMessage(ChatColor.YELLOW + "Автор: " + ChatColor.WHITE + info.getAutor());
+                online.sendMessage(ChatColor.YELLOW + "Название: " + ChatColor.WHITE + info.getTitle());
+                online.sendMessage(ChatColor.YELLOW + "Длительность: " + ChatColor.WHITE + info.getDuration());
+            });
+        });
         return Command.SINGLE_SUCCESS;
     }
 }

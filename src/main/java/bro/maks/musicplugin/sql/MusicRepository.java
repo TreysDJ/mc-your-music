@@ -1,7 +1,5 @@
 package bro.maks.musicplugin.sql;
 
-import com.zaxxer.hikari.util.ConcurrentBag;
-import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 
 import javax.sql.DataSource;
@@ -75,17 +73,33 @@ public class MusicRepository {
     }
 
     public int nextId() {
-        String nextId = "SELECT nextval('music_record_id_seq') AS id";
+        String nextId = "UPDATE track_sequence SET last_id = last_id + 1 RETURNING last_id";
 
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(nextId)) {
 
             try (ResultSet resultSet = statement.executeQuery()) {
-                resultSet.next();
-                return resultSet.getInt("id");
+                if (!resultSet.next()) {
+                    throw new SQLException("Track sequence is missing");
+                }
+                return resultSet.getInt("last_id");
             }
         } catch (SQLException e) {
             throw new RuntimeException("Couldn't get next id", e);
+        }
+    }
+
+    public List<TrackData> listRecords() {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement("SELECT id, title, duration FROM music_record ORDER BY id");
+             ResultSet rows = statement.executeQuery()) {
+            List<TrackData> records = new ArrayList<>();
+            while (rows.next()) {
+                records.add(new TrackData(rows.getInt("id"), rows.getString("title"), rows.getInt("duration")));
+            }
+            return records;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Couldn't list published tracks", e);
         }
     }
 }

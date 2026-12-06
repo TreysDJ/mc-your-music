@@ -1,6 +1,7 @@
 package bro.maks.musicplugin.command;
 
 import bro.maks.musicplugin.sql.MusicRepository;
+import bro.maks.musicplugin.MusicTasks;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -14,9 +15,11 @@ import org.bukkit.entity.Player;
 
 public class UpdateRecordsCommand {
     private final MusicRepository musicRepository;
+    private final MusicTasks tasks;
 
-    public UpdateRecordsCommand(MusicRepository musicRepository) {
+    public UpdateRecordsCommand(MusicRepository musicRepository, MusicTasks tasks) {
         this.musicRepository = musicRepository;
+        this.tasks = tasks;
     }
 
     public LiteralArgumentBuilder<CommandSourceStack> createCommand() {
@@ -37,7 +40,8 @@ public class UpdateRecordsCommand {
 
         int id = IntegerArgumentType.getInteger(ctx, "id");
         String newTitle = StringArgumentType.getString(ctx, "new_title");
-        musicRepository.updateRecord(player.getName(), id, newTitle);
+        String playerName = player.getName();
+        tasks.submit(player, () -> musicRepository.updateRecord(playerName, id, newTitle));
         return Command.SINGLE_SUCCESS;
     }
 }
