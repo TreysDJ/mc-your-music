@@ -1,6 +1,6 @@
 name: YourMusic
 version: 0.0.1
-main: bro.maks.musicplugin.PluginRunner
+main: musicplugin.PluginRunner
 bootstrapper: bro.maks.musicplugin.datapack.YourMusicBootstrap
 description: A plugin to listen to your own music
 author: TreysDJ
