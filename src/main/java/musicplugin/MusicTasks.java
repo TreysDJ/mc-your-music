@@ -15,19 +15,30 @@ import java.util.logging.Level;
 
 public final class MusicTasks implements AutoCloseable {
     private final Plugin plugin;
-    private final ThreadPoolExecutor executor = new ThreadPoolExecutor(
-            2, 2, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(16),
-            Thread.ofPlatform().daemon().name("YourMusic-worker-", 1).factory()
-    );
+    private final ThreadPoolExecutor executor = createExecutor(2, "YourMusic-worker-");
+    private final ThreadPoolExecutor lookupExecutor = createExecutor(1, "YourMusic-lookup-");
 
     public MusicTasks(Plugin plugin) {
         this.plugin = plugin;
     }
 
     public boolean submit(Player player, Runnable task) {
+        return submit(executor, player, task);
+    }
+
+    public void submitLookup(Player player, Runnable task) {
+        submit(lookupExecutor, player, task);
+    }
+
+    private static ThreadPoolExecutor createExecutor(int threads, String name) {
+        return new ThreadPoolExecutor(threads, threads, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(16),
+                Thread.ofPlatform().daemon().name(name, 1).factory());
+    }
+
+    private boolean submit(ThreadPoolExecutor target, Player player, Runnable task) {
         UUID playerId = player.getUniqueId();
         try {
-            executor.execute(() -> {
+            target.execute(() -> {
                 try {
                     task.run();
                 } catch (YtDlpService.RequestRejected e) {
@@ -58,6 +69,7 @@ public final class MusicTasks implements AutoCloseable {
 
     @Override
     public void close() {
+        lookupExecutor.shutdownNow();
         executor.shutdownNow();
     }
 }

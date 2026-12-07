@@ -10,13 +10,16 @@ import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
 import musicplugin.sql.MusicRepository;
+import musicplugin.sql.MusicRepository.StoredTrack;
 import musicplugin.storageProvider.StorageProvider;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -39,6 +42,7 @@ import musicplugin.resource.OggImport;
 import musicplugin.resource.ResourcePackHasher;
 import musicplugin.resource.ResourcePackService;
 import musicplugin.sql.TrackData;
+import musicplugin.ytdlp.MediaSourceKey;
 import musicplugin.ytdlp.YtDlpService;
 import net.kyori.adventure.resource.ResourcePackInfo;
 import net.kyori.adventure.resource.ResourcePackRequest;
@@ -57,6 +61,8 @@ public final class MusicService {
     private final MusicTasks tasks;
     private final boolean usePlayerHost;
     private final Map<Integer, ResourcePackInfo> publishedPacks = new LinkedHashMap<>();
+    private final List<ReentrantLock> downloadLocks = IntStream.range(0, 32)
+            .mapToObj(index -> new ReentrantLock()).toList();
 
     private final NamespacedKey creatorNameKey;
     private final NamespacedKey creatorIdKey;
@@ -96,20 +102,69 @@ public final class MusicService {
     }
 
     public void add(Player player, String link, String title) {
-        queueTrack(player, title, () -> new TrackSource(ytDlpService.getInfo(link).getDuration(),
-                id -> ytDlpService.downloadAudio(link, id)));
+        UUID playerId = player.getUniqueId();
+        tasks.submitLookup(player, () -> {
+            String sourceKey = MediaSourceKey.fromUrl(link);
+            if (!giveDownloadedDisc(playerId, sourceKey)) {
+                tasks.reply(playerId, online -> queueTrack(online, title, sourceKey,
+                        () -> new TrackSource(ytDlpService.getInfo(link).getDuration(),
+                                id -> ytDlpService.downloadAudio(link, id))));
+            }
+        });
     }
 
     public void importOgg(Player player, String filename, String title) {
-        queueTrack(player, title, () -> {
+        queueTrack(player, title, null, () -> {
             OggImport ogg = OggImport.read(plugin.getDataFolder().toPath().resolve("import"), filename);
             return new TrackSource(ogg.duration(), id -> ogg.file());
         });
     }
 
+    public void get(Player player, int musicId) {
+        UUID playerId = player.getUniqueId();
+        tasks.submitLookup(player, () -> {
+            var track = musicRepository.findTrackById(musicId).orElse(null);
+            if (track == null) {
+                tasks.reply(playerId, online -> online.sendMessage("Пластинка с ID " + musicId + " не найдена."));
+            } else if (!giveStoredDisc(playerId, track)) {
+                tasks.reply(playerId, online -> online.sendMessage(
+                        "Аудио для пластинки с ID " + musicId + " недоступно на сервере."));
+            }
+        });
+    }
+
     private record TrackSource(int duration, IntFunction<Path> audio) {}
 
-    private void queueTrack(Player player, String title, Supplier<TrackSource> prepareTrack) {
+    private boolean giveDownloadedDisc(UUID playerId, String sourceKey) {
+        var track = musicRepository.findDownloadedTrack(sourceKey).orElse(null);
+        return track != null && giveStoredDisc(playerId, track);
+    }
+
+    private boolean giveStoredDisc(UUID playerId, StoredTrack track) {
+        var pack = storageProvider.findPack(track.id() + ".zip").orElse(null);
+        if (pack == null) {
+            return false;
+        }
+        try {
+            if (!resourcePackService.hasTrackAudio(track.id(), pack.file())) {
+                return false;
+            }
+        } catch (IOException e) {
+            logger.warn("Could not read the resource pack for track {}", track.id(), e);
+            return false;
+        }
+
+        tasks.reply(playerId, player -> {
+            ResourcePackInfo published = publishedPacks.get(track.id());
+            if (published == null || !published.hash().equals(pack.sha1())) {
+                sendPacks(player, List.of(packInfo(track.id(), pack.uri(), pack.sha1())));
+            }
+            giveDisc(playerId, track.id(), track.title(), track.creatorName(), track.creatorId(), track.duration());
+        });
+        return true;
+    }
+
+    private void queueTrack(Player player, String title, String sourceKey, Supplier<TrackSource> prepareTrack) {
         if (!dataPackService.hasSong(1)) {
             player.sendMessage("Датапак YourMusic не загружен. Проверьте журнал сервера.");
             return;
@@ -119,57 +174,80 @@ public final class MusicService {
         String creatorPlayerName = player.getName();
 
         boolean accepted = tasks.submit(player, () -> {
-            TrackSource track = prepareTrack.get();
-            int duration = track.duration();
-            if (duration > 10 * 60) {
-                tasks.reply(playerId, online -> online.sendMessage("Слишком длинное аудио"));
+            if (sourceKey == null) {
+                publishTrack(playerId, creatorPlayerName, title, null, prepareTrack.get());
                 return;
             }
 
-            int musicId = musicRepository.nextId();
-            if (!checkSongOnServer(musicId)) {
-                tasks.reply(playerId, online -> online.sendMessage(
-                        musicId > DataPackService.SLOT_COUNT
-                                ? "Все слоты YourMusic исчерпаны."
-                                : "Серверный слот для песни " + musicId + " не загружен."
-                ));
+            // Recheck after acquiring the lock: a concurrent request may have published this track.
+            ReentrantLock lock = downloadLocks.get(Math.floorMod(sourceKey.hashCode(), downloadLocks.size()));
+            try {
+                lock.lockInterruptibly();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
                 return;
             }
-
-            Path oggFile = track.audio().apply(musicId);
-            resourcePackService.createTrackPack(musicId, oggFile, title);
             try {
-                ytDlpService.ensureMono(resourcePackService.soundFile(musicId));
-            } catch (IOException e) {
-                throw new UncheckedIOException("Couldn't prepare positional audio for track " + musicId, e);
-            }
-            File zip = zipFolderService.toZip(resourcePackService.getSrc(), resourcePackService.getDst(), musicId);
-            String sha1 = ResourcePackHasher.sha1Hex(zip);
-            URI uri = storageProvider.upload(zip.getName(), zip.toPath());
-            try {
-                musicRepository.insertIntoRecordsBase(musicId, title, duration, creatorPlayerName);
-            } catch (RuntimeException e) {
-                try {
-                    storageProvider.delete(zip.getName());
-                } catch (RuntimeException cleanupFailure) {
-                    e.addSuppressed(cleanupFailure);
+                if (!giveDownloadedDisc(playerId, sourceKey)) {
+                    publishTrack(playerId, creatorPlayerName, title, sourceKey, prepareTrack.get());
                 }
-                throw e;
-            }
-
-            ResourcePackInfo pack = packInfo(musicId, uri, sha1);
-            if (plugin.isEnabled()) {
-                Bukkit.getScheduler().runTask(plugin, () -> {
-                    publishedPacks.put(musicId, pack);
-                    for (Player online : Bukkit.getOnlinePlayers()) {
-                        sendPacks(online, List.of(pack));
-                    }
-                    giveDisc(playerId, musicId, title, creatorPlayerName, duration);
-                });
+            } finally {
+                lock.unlock();
             }
         });
         if (accepted) {
             player.sendMessage("Пластинка " + title + " обрабатывается.");
+        }
+    }
+
+    private void publishTrack(UUID playerId, String creatorPlayerName, String title, String sourceKey,
+                              TrackSource track) {
+        int duration = track.duration();
+        if (duration > 10 * 60) {
+            tasks.reply(playerId, online -> online.sendMessage("Слишком длинное аудио"));
+            return;
+        }
+
+        int musicId = musicRepository.nextId();
+        if (!checkSongOnServer(musicId)) {
+            tasks.reply(playerId, online -> online.sendMessage(
+                    musicId > DataPackService.SLOT_COUNT
+                            ? "Все слоты YourMusic исчерпаны."
+                            : "Серверный слот для песни " + musicId + " не загружен."
+            ));
+            return;
+        }
+
+        Path oggFile = track.audio().apply(musicId);
+        resourcePackService.createTrackPack(musicId, oggFile, title);
+        try {
+            ytDlpService.ensureMono(resourcePackService.soundFile(musicId));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Couldn't prepare positional audio for track " + musicId, e);
+        }
+        File zip = zipFolderService.toZip(resourcePackService.getSrc(), resourcePackService.getDst(), musicId);
+        String sha1 = ResourcePackHasher.sha1Hex(zip);
+        URI uri = storageProvider.upload(zip.getName(), zip.toPath());
+        try {
+            musicRepository.insertIntoRecordsBase(musicId, title, duration, creatorPlayerName, playerId, sourceKey);
+        } catch (RuntimeException e) {
+            try {
+                storageProvider.delete(zip.getName());
+            } catch (RuntimeException cleanupFailure) {
+                e.addSuppressed(cleanupFailure);
+            }
+            throw e;
+        }
+
+        ResourcePackInfo pack = packInfo(musicId, uri, sha1);
+        if (plugin.isEnabled()) {
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                publishedPacks.put(musicId, pack);
+                for (Player online : Bukkit.getOnlinePlayers()) {
+                    sendPacks(online, List.of(pack));
+                }
+                giveDisc(playerId, musicId, title, creatorPlayerName, playerId, duration);
+            });
         }
     }
 
@@ -261,15 +339,14 @@ public final class MusicService {
         }
     }
 
-    private void giveDisc(UUID playerId, int musicId, String title, String creatorPlayerName, int duration) {
+    private void giveDisc(UUID playerId, int musicId, String title, String creatorPlayerName,
+                          UUID creatorId, int duration) {
         Player player = Bukkit.getPlayer(playerId);
         if (player == null) {
             logger.info("Skipping custom disc delivery: playerId={} is offline, musicId={}", playerId, musicId);
             return;
         }
 
-        int min = duration / 60;
-        int seconds = duration % 60;
         String soundId = MusicPluginIds.soundEventId(musicId);
         ItemStack record = new ItemStack(Material.MUSIC_DISC_CAT);
         ItemMeta meta = record.getItemMeta();
@@ -292,7 +369,7 @@ public final class MusicService {
         meta.lore(List.of(
                 Component.text("Custom music record"),
                 Component.text("Creator: " + creatorPlayerName),
-                Component.text("Длительность: " + min + " " + getMinCaseForm(min) + ", " + seconds + " " + getSecondCaseForm(seconds))
+                Component.text("Длительность: " + TrackDuration.format(duration))
         ));
 
         PersistentDataContainer dataContainer = meta.getPersistentDataContainer();
@@ -308,11 +385,9 @@ public final class MusicService {
                 creatorPlayerName
         );
 
-        dataContainer.set(
-                creatorIdKey,
-                PersistentDataType.STRING,
-                String.valueOf(player.getUniqueId())
-        );
+        if (creatorId != null) {
+            dataContainer.set(creatorIdKey, PersistentDataType.STRING, creatorId.toString());
+        }
 
         dataContainer.set(
                 musicIdKey,
@@ -333,7 +408,10 @@ public final class MusicService {
         );
         record.setItemMeta(meta);
 
-        player.getInventory().addItem(record);
+        if (!player.getInventory().addItem(record).isEmpty()) {
+            player.sendMessage("Инвентарь заполнен. Освободите место и выполните /music get " + musicId + ".");
+            return;
+        }
         player.sendMessage(ChatColor.WHITE + "Пластинка " + ChatColor.YELLOW + title + ChatColor.WHITE + " выдана");
     }
 
@@ -392,33 +470,4 @@ public final class MusicService {
         player.sendMessage(ChatColor.YELLOW + "Длительность " + ChatColor.WHITE + duration);
     }
 
-    private static String getMinCaseForm(int min) {
-        int lastChar = min % 10;
-        int lastTwoChar = min % 100;
-
-        if (lastTwoChar >= 11 && lastTwoChar <= 14) {
-            return "минут";
-        }
-
-        return switch (lastChar) {
-            case 1 -> "минута";
-            case 2, 3, 4 -> "минуты";
-            default -> "минут";
-        };
-    }
-
-    private static String getSecondCaseForm(int seconds) {
-        int lastChar = seconds % 10;
-        int lastTwoChar = seconds % 100;
-
-        if (lastTwoChar >= 11 && lastTwoChar <= 14) {
-            return "секунд";
-        }
-
-        return switch (lastChar) {
-            case 1 -> "секунда";
-            case 2, 3, 4 -> "секунды";
-            default -> "секунд";
-        };
-    }
 }

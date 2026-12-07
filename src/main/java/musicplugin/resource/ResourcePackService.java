@@ -130,6 +130,13 @@ public class ResourcePackService {
         return srcResourcePackFolder.resolve(Integer.toString(musicId)).resolve(soundEntry(musicId));
     }
 
+    public boolean hasTrackAudio(int musicId, Path publishedZip) throws IOException {
+        try (var zip = new ZipFile(publishedZip.toFile())) {
+            var audio = zip.getEntry(soundEntry(musicId));
+            return audio != null && !audio.isDirectory() && audio.getSize() > 0;
+        }
+    }
+
     public void recoverTrackSource(int musicId, Path publishedZip) throws IOException {
         Path sound = soundFile(musicId);
         if (!Files.isRegularFile(sound)) {

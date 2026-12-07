@@ -1,7 +1,6 @@
 package musicplugin;
 
 import musicplugin.ZipArchive.ZipFolderService;
-import bro.maks.musicplugin.command.*;
 import musicplugin.command.*;
 import musicplugin.datapack.DataPackService;
 import musicplugin.listener.PlayerJoinListener;
@@ -85,6 +84,7 @@ public class PluginRunner extends JavaPlugin {
                 musicRecordInfoCommand,
                 mediaInfoCommand,
                 printRecords,
+                new GetRecordCommand(musicService),
                 updateRecords
         );
 
