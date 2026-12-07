@@ -21,7 +21,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:26.3.build.273-stable")
+    compileOnly("io.papermc.paper:paper-api:26.2.build.135-stable")
 
     implementation("org.xerial:sqlite-jdbc:3.51.3.0")
     runtimeOnly("org.postgresql:postgresql:42.7.12")

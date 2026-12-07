@@ -72,8 +72,8 @@ public class ResourcePackService {
                 {
                   "pack": {
                     "description": "for ogg files",
-                    "min_format": [97, 1],
-                    "max_format": [97, 1]
+                    "min_format": [88, 0],
+                    "max_format": [88, 0]
                   }
                 }
                 """;
