@@ -38,6 +38,10 @@ public class YtDlpService {
         return file;
     }
 
+    public void deleteDownloadedAudio(int musicId) throws IOException {
+        Files.deleteIfExists(downloadFolder.resolve(musicId + ".ogg"));
+    }
+
     public boolean ensureMono(Path audio) throws IOException {
         if (isMono(audio)) {
             return false;

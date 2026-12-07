@@ -3,6 +3,7 @@ package musicplugin;
 import musicplugin.ZipArchive.ZipFolderService;
 import musicplugin.command.*;
 import musicplugin.datapack.DataPackService;
+import musicplugin.listener.JukeboxUsageListener;
 import musicplugin.listener.PlayerJoinListener;
 import musicplugin.resource.ResourcePackService;
 import musicplugin.sql.MusicDatabase;
@@ -71,6 +72,7 @@ public class PluginRunner extends JavaPlugin {
                 publicUrl.isEmpty()
         );
         Bukkit.getPluginManager().registerEvents(new PlayerJoinListener(musicService), this);
+        Bukkit.getPluginManager().registerEvents(new JukeboxUsageListener(this, musicService), this);
         musicService.restorePublishedPacks();
 
         MusicAddCommand musicAddCommand = new MusicAddCommand(musicService);
@@ -85,6 +87,7 @@ public class PluginRunner extends JavaPlugin {
                 mediaInfoCommand,
                 printRecords,
                 new GetRecordCommand(musicService),
+                new DeleteRecordCommand(musicService),
                 updateRecords
         );
 
