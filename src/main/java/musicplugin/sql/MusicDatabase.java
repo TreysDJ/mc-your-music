@@ -20,30 +20,41 @@ public final class MusicDatabase {
         dataSource.setUrl("jdbc:sqlite:" + file.toAbsolutePath());
 
         try (var connection = dataSource.getConnection()) {
+            int schemaVersion;
             try (var statement = connection.createStatement();
                  var version = statement.executeQuery("PRAGMA user_version")) {
-                if (version.next() && version.getInt(1) > 0) {
-                    return dataSource;
-                }
+                schemaVersion = version.next() ? version.getInt(1) : 0;
+            }
+            if (schemaVersion >= 2) {
+                return dataSource;
             }
 
             connection.setAutoCommit(false);
             try (var statement = connection.createStatement()) {
+                if (schemaVersion == 0) {
+                    statement.executeUpdate("""
+                            CREATE TABLE music_record (
+                                id INTEGER PRIMARY KEY,
+                                title TEXT,
+                                creator_nickname TEXT,
+                                duration INTEGER
+                            )
+                            """);
+                    statement.executeUpdate("CREATE INDEX idx_creator_nickname ON music_record (creator_nickname)");
+                    statement.executeUpdate("CREATE TABLE track_sequence (last_id INTEGER NOT NULL)");
+                    statement.executeUpdate("INSERT INTO track_sequence VALUES (0)");
+                    if (legacyUrl != null && !legacyUrl.isBlank()) {
+                        importPostgres(connection, legacyUrl, user, password);
+                    }
+                }
                 statement.executeUpdate("""
-                        CREATE TABLE music_record (
-                            id INTEGER PRIMARY KEY,
-                            title TEXT,
-                            creator_nickname TEXT,
-                            duration INTEGER
+                        CREATE TABLE downloaded_track (
+                            source_key TEXT PRIMARY KEY NOT NULL,
+                            track_id INTEGER NOT NULL REFERENCES music_record(id),
+                            creator_uuid TEXT NOT NULL
                         )
                         """);
-                statement.executeUpdate("CREATE INDEX idx_creator_nickname ON music_record (creator_nickname)");
-                statement.executeUpdate("CREATE TABLE track_sequence (last_id INTEGER NOT NULL)");
-                statement.executeUpdate("INSERT INTO track_sequence VALUES (0)");
-                if (legacyUrl != null && !legacyUrl.isBlank()) {
-                    importPostgres(connection, legacyUrl, user, password);
-                }
-                statement.execute("PRAGMA user_version = 1");
+                statement.execute("PRAGMA user_version = 2");
                 connection.commit();
             } catch (SQLException e) {
                 connection.rollback();

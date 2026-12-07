@@ -10,6 +10,8 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
 
 public class MusicRepository {
     private final DataSource dataSource;
@@ -18,20 +20,76 @@ public class MusicRepository {
         this.dataSource = Objects.requireNonNull(dataSource);
     }
 
-    public void insertIntoRecordsBase(@NotNull Integer id, @NotNull String title, @NotNull Integer duration, @NotNull String creatorNickName) {
-        String recordsBase = "INSERT INTO music_record (id, title, creator_nickname, duration) " + "VALUES (?, ?, ?, ?)";
-        try (Connection connection = dataSource.getConnection();
-             PreparedStatement statement = connection.prepareStatement(recordsBase)) {
-            statement.setInt(1, Objects.requireNonNull(id));
-            statement.setString(2, Objects.requireNonNull(title));
-            statement.setString(3, Objects.requireNonNull(creatorNickName));
-            statement.setInt(4, Objects.requireNonNull(duration));
-
-            statement.executeUpdate();
+    public void insertIntoRecordsBase(int id, String title, int duration, String creatorNickName,
+                                      UUID creatorId, String sourceKey) {
+        String recordsBase = "INSERT INTO music_record (id, title, creator_nickname, duration) VALUES (?, ?, ?, ?)";
+        try (Connection connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try (PreparedStatement statement = connection.prepareStatement(recordsBase)) {
+                statement.setInt(1, id);
+                statement.setString(2, Objects.requireNonNull(title));
+                statement.setString(3, Objects.requireNonNull(creatorNickName));
+                statement.setInt(4, duration);
+                statement.executeUpdate();
+                if (sourceKey != null) {
+                    try (PreparedStatement remember = connection.prepareStatement("""
+                            INSERT INTO downloaded_track (source_key, track_id, creator_uuid) VALUES (?, ?, ?)
+                            ON CONFLICT (source_key) DO UPDATE SET track_id = excluded.track_id,
+                                creator_uuid = excluded.creator_uuid
+                            """)) {
+                        remember.setString(1, sourceKey);
+                        remember.setInt(2, id);
+                        remember.setString(3, creatorId.toString());
+                        remember.executeUpdate();
+                    }
+                }
+                connection.commit();
+            } catch (SQLException | RuntimeException e) {
+                connection.rollback();
+                throw e;
+            }
         } catch (SQLException e) {
             throw new RuntimeException("Couldn't insert track into MusicRecords Base", e);
         }
     }
+
+    public Optional<StoredTrack> findDownloadedTrack(String sourceKey) {
+        return findTrack("""
+                SELECT m.id, m.title, m.duration, m.creator_nickname, d.creator_uuid
+                FROM downloaded_track d JOIN music_record m ON m.id = d.track_id
+                WHERE d.source_key = ?
+                """, sourceKey);
+    }
+
+    public Optional<StoredTrack> findTrackById(int id) {
+        return findTrack("""
+                SELECT m.id, m.title, m.duration, m.creator_nickname,
+                       (SELECT d.creator_uuid FROM downloaded_track d WHERE d.track_id = m.id LIMIT 1) AS creator_uuid
+                FROM music_record m
+                WHERE m.id = ?
+                """, id);
+    }
+
+    private Optional<StoredTrack> findTrack(String sql, Object parameter) {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, parameter);
+            try (ResultSet row = statement.executeQuery()) {
+                if (row.next()) {
+                    int id = row.getInt("id");
+                    String creatorId = row.getString("creator_uuid");
+                    return Optional.of(new StoredTrack(id, Objects.toString(row.getString("title"), "YourMusic #" + id),
+                            row.getInt("duration"), Objects.toString(row.getString("creator_nickname"), "Неизвестен"),
+                            creatorId == null ? null : UUID.fromString(creatorId)));
+                }
+                return Optional.empty();
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Couldn't find stored track", e);
+        }
+    }
+
+    public record StoredTrack(int id, String title, int duration, String creatorName, UUID creatorId) {}
 
     public void updateRecord(@NotNull String playerName, @NotNull Integer id, @NotNull String newTitle) {
         String update = "UPDATE music_record SET title = ? WHERE id = ? AND creator_nickname = ?";
@@ -47,11 +105,16 @@ public class MusicRepository {
         }
     }
 
-    public List<TrackData> printRecords(String playerName) {
-        String print = "SELECT id, title, duration FROM music_record WHERE creator_nickname = ?";
+    public List<TrackData> printRecords(String playerName, int limit, long offset) {
+        String print = """
+                SELECT id, title, duration FROM music_record WHERE creator_nickname = ?
+                ORDER BY id LIMIT ? OFFSET ?
+                """;
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(print)) {
             statement.setString(1, Objects.requireNonNull(playerName));
+            statement.setInt(2, limit);
+            statement.setLong(3, offset);
 
             try (ResultSet resultSet = statement.executeQuery()) {
                 List<TrackData> records = new ArrayList<>();
