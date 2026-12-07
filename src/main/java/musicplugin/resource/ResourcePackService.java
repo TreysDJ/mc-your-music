@@ -72,14 +72,17 @@ public class ResourcePackService {
                 {
                   "pack": {
                     "description": "for ogg files",
-                    "min_format": [84, 0],
-                    "max_format": [84, 0]
+                    "min_format": [97, 1],
+                    "max_format": [97, 1]
                   }
                 }
-                """.formatted(84.0);
+                """;
 
         try {
-            Files.writeString(packFolder.resolve("pack.mcmeta"), packmc);
+            Path file = packFolder.resolve("pack.mcmeta");
+            if (!Files.isRegularFile(file) || !Files.readString(file).equals(packmc)) {
+                Files.writeString(file, packmc);
+            }
         } catch (IOException e) {
             throw new RuntimeException("Couldn't create packMcMeta", e);
         }
@@ -172,17 +175,15 @@ public class ResourcePackService {
                 }
             }
         }
-        Path pack = srcResourcePackFolder.resolve(Integer.toString(musicId));
-        if (!Files.isRegularFile(pack.resolve("pack.mcmeta"))) {
-            writePackMC(pack);
-        }
+        writePackMC(srcResourcePackFolder.resolve(Integer.toString(musicId)));
     }
 
     public boolean hasCurrentMetadata(int musicId, Path publishedZip) throws IOException {
         String namespace = "assets/" + MusicPluginIds.NAMESPACE + "/";
         Path pack = srcResourcePackFolder.resolve(Integer.toString(musicId));
         try (var zip = new ZipFile(publishedZip.toFile())) {
-            return matches(zip, pack, namespace + "sounds.json")
+            return matches(zip, pack, "pack.mcmeta")
+                    && matches(zip, pack, namespace + "sounds.json")
                     && matches(zip, pack, namespace + "lang/en_us.json");
         }
     }
