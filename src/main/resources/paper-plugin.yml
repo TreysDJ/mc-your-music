@@ -5,4 +5,4 @@ bootstrapper: musicplugin.datapack.YourMusicBootstrap
 description: A plugin to listen to your own music
 author: TreysDJ
 website: https://github.com/TreysDJ/mc-your-music
-api-version: '26.1.2'
+api-version: '26.3'

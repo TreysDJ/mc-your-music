@@ -1,7 +1,6 @@
 package musicplugin.listener;
 
 import musicplugin.MusicService;
-import org.bukkit.ChatColor;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -16,7 +15,6 @@ public class PlayerJoinListener implements Listener {
 
     @EventHandler
     public void onPlayerJoin(@NotNull PlayerJoinEvent event) {
-        event.getPlayer().sendMessage(ChatColor.GREEN + "Пруэт, " + ChatColor.GOLD + event.getPlayer().getName() + ChatColor.GREEN + "!");
         musicService.sendPublishedPacks(event.getPlayer());
     }
 }
