@@ -25,7 +25,7 @@ public final class MusicDatabase {
                  var version = statement.executeQuery("PRAGMA user_version")) {
                 schemaVersion = version.next() ? version.getInt(1) : 0;
             }
-            if (schemaVersion >= 2) {
+            if (schemaVersion >= 3) {
                 return dataSource;
             }
 
@@ -47,14 +47,19 @@ public final class MusicDatabase {
                         importPostgres(connection, legacyUrl, user, password);
                     }
                 }
-                statement.executeUpdate("""
-                        CREATE TABLE downloaded_track (
-                            source_key TEXT PRIMARY KEY NOT NULL,
-                            track_id INTEGER NOT NULL REFERENCES music_record(id),
-                            creator_uuid TEXT NOT NULL
-                        )
-                        """);
-                statement.execute("PRAGMA user_version = 2");
+                if (schemaVersion < 2) {
+                    statement.executeUpdate("""
+                            CREATE TABLE downloaded_track (
+                                source_key TEXT PRIMARY KEY NOT NULL,
+                                track_id INTEGER NOT NULL REFERENCES music_record(id),
+                                creator_uuid TEXT NOT NULL
+                            )
+                            """);
+                }
+                statement.executeUpdate("ALTER TABLE music_record ADD COLUMN last_used_at INTEGER NOT NULL DEFAULT 0");
+                statement.executeUpdate("UPDATE music_record SET last_used_at = unixepoch('now') * 1000");
+                statement.executeUpdate("CREATE TABLE deleted_track_cleanup (track_id INTEGER PRIMARY KEY)");
+                statement.execute("PRAGMA user_version = 3");
                 connection.commit();
             } catch (SQLException e) {
                 connection.rollback();

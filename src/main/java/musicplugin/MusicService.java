@@ -9,6 +9,8 @@ import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.IntFunction;
@@ -26,6 +28,7 @@ import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
@@ -61,6 +64,8 @@ public final class MusicService {
     private final MusicTasks tasks;
     private final boolean usePlayerHost;
     private final Map<Integer, ResourcePackInfo> publishedPacks = new LinkedHashMap<>();
+    private final Set<Integer> savedTrackIds = ConcurrentHashMap.newKeySet();
+    private final Object packMaintenance = new Object();
     private final List<ReentrantLock> downloadLocks = IntStream.range(0, 32)
             .mapToObj(index -> new ReentrantLock()).toList();
 
@@ -133,6 +138,43 @@ public final class MusicService {
         });
     }
 
+    public boolean isSavedTrack(int musicId) {
+        return savedTrackIds.contains(musicId);
+    }
+
+    public void recordPlayback(int musicId, long playedAt) {
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> musicRepository.markTrackUsed(musicId, playedAt));
+    }
+
+    public void delete(CommandSender sender, int musicId) {
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            String message;
+            synchronized (packMaintenance) {
+                try {
+                    if (musicRepository.deleteTrack(musicId)) {
+                        savedTrackIds.remove(musicId);
+                        Bukkit.getScheduler().runTask(plugin, () -> {
+                            publishedPacks.remove(musicId);
+                        });
+                        storageProvider.delete(musicId + ".zip");
+                        resourcePackService.deleteTrackFiles(musicId);
+                        ytDlpService.deleteDownloadedAudio(musicId);
+                        musicRepository.finishTrackCleanup(musicId);
+                        message = "Пластинка #" + musicId + " удалена.";
+                    } else {
+                        message = "Пластинка с ID " + musicId + " не найдена.";
+                    }
+                } catch (IOException | RuntimeException e) {
+                    logger.warn("Could not finish deleting track {}", musicId, e);
+                    message = "Не удалось завершить удаление пластинки #" + musicId
+                            + ". Проверьте журнал и повторите команду.";
+                }
+            }
+            String result = message;
+            Bukkit.getScheduler().runTask(plugin, () -> sender.sendPlainMessage(result));
+        });
+    }
+
     private record TrackSource(int duration, IntFunction<Path> audio) {}
 
     private boolean giveDownloadedDisc(UUID playerId, String sourceKey) {
@@ -153,8 +195,15 @@ public final class MusicService {
             logger.warn("Could not read the resource pack for track {}", track.id(), e);
             return false;
         }
+        if (!musicRepository.markTrackUsed(track.id(), System.currentTimeMillis())) {
+            return false;
+        }
 
         tasks.reply(playerId, player -> {
+            if (!isSavedTrack(track.id())) {
+                player.sendPlainMessage("Пластинка #" + track.id() + " удалена.");
+                return;
+            }
             ResourcePackInfo published = publishedPacks.get(track.id());
             if (published == null || !published.hash().equals(pack.sha1())) {
                 sendPacks(player, List.of(packInfo(track.id(), pack.uri(), pack.sha1())));
@@ -229,7 +278,10 @@ public final class MusicService {
         String sha1 = ResourcePackHasher.sha1Hex(zip);
         URI uri = storageProvider.upload(zip.getName(), zip.toPath());
         try {
-            musicRepository.insertIntoRecordsBase(musicId, title, duration, creatorPlayerName, playerId, sourceKey);
+            synchronized (packMaintenance) {
+                musicRepository.insertIntoRecordsBase(musicId, title, duration, creatorPlayerName, playerId, sourceKey);
+                savedTrackIds.add(musicId);
+            }
         } catch (RuntimeException e) {
             try {
                 storageProvider.delete(zip.getName());
@@ -242,6 +294,9 @@ public final class MusicService {
         ResourcePackInfo pack = packInfo(musicId, uri, sha1);
         if (plugin.isEnabled()) {
             Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!isSavedTrack(musicId)) {
+                    return;
+                }
                 publishedPacks.put(musicId, pack);
                 for (Player online : Bukkit.getOnlinePlayers()) {
                     sendPacks(online, List.of(pack));
@@ -266,35 +321,43 @@ public final class MusicService {
     }
 
     public void restorePublishedPacks() {
+        List<TrackData> tracks = musicRepository.listRecords();
+        tracks.forEach(track -> savedTrackIds.add(track.getId()));
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             Map<Integer, ResourcePackInfo> restored = new LinkedHashMap<>();
-            for (TrackData track : musicRepository.listRecords()) {
+            for (TrackData track : tracks) {
                 int id = track.getId();
-                try {
-                    String fileName = id + ".zip";
-                    var pack = storageProvider.findPack(fileName).orElse(null);
-                    if (pack == null) {
+                synchronized (packMaintenance) {
+                    if (!isSavedTrack(id)) {
                         continue;
                     }
-                    resourcePackService.recoverTrackSource(id, pack.file());
-                    boolean audioChanged = ytDlpService.ensureMono(resourcePackService.soundFile(id));
-                    boolean definitionChanged = resourcePackService.writeSoundDefinition(id);
-                    boolean titleChanged = resourcePackService.writeTrackTitle(id, track.getTitle());
-                    if (audioChanged || definitionChanged || titleChanged
-                            || !resourcePackService.hasCurrentMetadata(id, pack.file())) {
-                        File zip = zipFolderService.toZip(resourcePackService.getSrc(), resourcePackService.getDst(), id);
-                        String sha1 = ResourcePackHasher.sha1Hex(zip);
-                        URI uri = storageProvider.upload(fileName, zip.toPath());
-                        restored.put(id, packInfo(id, uri, sha1));
-                    } else {
-                        restored.put(id, packInfo(id, pack.uri(), pack.sha1()));
+                    try {
+                        String fileName = id + ".zip";
+                        var pack = storageProvider.findPack(fileName).orElse(null);
+                        if (pack == null) {
+                            continue;
+                        }
+                        resourcePackService.recoverTrackSource(id, pack.file());
+                        boolean audioChanged = ytDlpService.ensureMono(resourcePackService.soundFile(id));
+                        boolean definitionChanged = resourcePackService.writeSoundDefinition(id);
+                        boolean titleChanged = resourcePackService.writeTrackTitle(id, track.getTitle());
+                        if (audioChanged || definitionChanged || titleChanged
+                                || !resourcePackService.hasCurrentMetadata(id, pack.file())) {
+                            File zip = zipFolderService.toZip(resourcePackService.getSrc(), resourcePackService.getDst(), id);
+                            String sha1 = ResourcePackHasher.sha1Hex(zip);
+                            URI uri = storageProvider.upload(fileName, zip.toPath());
+                            restored.put(id, packInfo(id, uri, sha1));
+                        } else {
+                            restored.put(id, packInfo(id, pack.uri(), pack.sha1()));
+                        }
+                    } catch (IOException | RuntimeException e) {
+                        logger.warn("Could not restore resource pack for track {}", id, e);
                     }
-                } catch (IOException | RuntimeException e) {
-                    logger.warn("Could not restore resource pack for track {}", id, e);
                 }
             }
             if (plugin.isEnabled()) {
                 Bukkit.getScheduler().runTask(plugin, () -> {
+                    restored.keySet().retainAll(savedTrackIds);
                     restored.keySet().removeAll(publishedPacks.keySet());
                     publishedPacks.putAll(restored);
                     for (Player player : Bukkit.getOnlinePlayers()) {
@@ -310,8 +373,11 @@ public final class MusicService {
     }
 
     private static ResourcePackInfo packInfo(int musicId, URI uri, String sha1) {
-        UUID packId = UUID.nameUUIDFromBytes(("YourMusic:" + musicId).getBytes(StandardCharsets.UTF_8));
-        return ResourcePackInfo.resourcePackInfo().id(packId).uri(uri).hash(sha1).build();
+        return ResourcePackInfo.resourcePackInfo().id(packId(musicId)).uri(uri).hash(sha1).build();
+    }
+
+    private static UUID packId(int musicId) {
+        return UUID.nameUUIDFromBytes(("YourMusic:" + musicId).getBytes(StandardCharsets.UTF_8));
     }
 
     private void sendPacks(Player player, List<ResourcePackInfo> packs) {

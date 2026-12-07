@@ -12,10 +12,11 @@ public class MusicRootCommand {
 
     private final PrintRecordsCommand printRecords;
     private final GetRecordCommand getRecord;
+    private final DeleteRecordCommand deleteRecord;
     private final UpdateRecordsCommand updateRecords;
 
     public MusicRootCommand(MusicAddCommand add, MusicRecordInfoCommand infoRecord, MediaInfoCommand infoMedia,
-                            PrintRecordsCommand printRecords, GetRecordCommand getRecord,
+                            PrintRecordsCommand printRecords, GetRecordCommand getRecord, DeleteRecordCommand deleteRecord,
                             UpdateRecordsCommand updateRecords) {
         this.add = add;
         this.infoRecord = infoRecord;
@@ -23,6 +24,7 @@ public class MusicRootCommand {
 
         this.printRecords = printRecords;
         this.getRecord = getRecord;
+        this.deleteRecord = deleteRecord;
         this.updateRecords = updateRecords;
     }
 
@@ -34,6 +36,7 @@ public class MusicRootCommand {
                 .then(infoMedia.createCommand())
                 .then(printRecords.createCommand())
                 .then(getRecord.createCommand())
+                .then(deleteRecord.createCommand())
                 .then(updateRecords.createCommand());
     }
 }

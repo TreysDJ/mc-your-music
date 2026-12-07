@@ -5,6 +5,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.zip.ZipFile;
@@ -128,6 +130,21 @@ public class ResourcePackService {
 
     public Path soundFile(int musicId) {
         return srcResourcePackFolder.resolve(Integer.toString(musicId)).resolve(soundEntry(musicId));
+    }
+
+    public void deleteTrackFiles(int musicId) throws IOException {
+        Files.deleteIfExists(dstResourcePackFolder.resolve(musicId + ".zip"));
+        Path source = srcResourcePackFolder.resolve(Integer.toString(musicId));
+        if (Files.notExists(source, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            return;
+        }
+        List<Path> paths;
+        try (var files = Files.walk(source)) {
+            paths = files.sorted(Comparator.reverseOrder()).toList();
+        }
+        for (Path path : paths) {
+            Files.deleteIfExists(path);
+        }
     }
 
     public boolean hasTrackAudio(int musicId, Path publishedZip) throws IOException {

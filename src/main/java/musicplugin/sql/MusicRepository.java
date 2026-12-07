@@ -22,7 +22,9 @@ public class MusicRepository {
 
     public void insertIntoRecordsBase(int id, String title, int duration, String creatorNickName,
                                       UUID creatorId, String sourceKey) {
-        String recordsBase = "INSERT INTO music_record (id, title, creator_nickname, duration) VALUES (?, ?, ?, ?)";
+        String recordsBase = """
+                INSERT INTO music_record (id, title, creator_nickname, duration, last_used_at) VALUES (?, ?, ?, ?, ?)
+                """;
         try (Connection connection = dataSource.getConnection()) {
             connection.setAutoCommit(false);
             try (PreparedStatement statement = connection.prepareStatement(recordsBase)) {
@@ -30,6 +32,7 @@ public class MusicRepository {
                 statement.setString(2, Objects.requireNonNull(title));
                 statement.setString(3, Objects.requireNonNull(creatorNickName));
                 statement.setInt(4, duration);
+                statement.setLong(5, System.currentTimeMillis());
                 statement.executeUpdate();
                 if (sourceKey != null) {
                     try (PreparedStatement remember = connection.prepareStatement("""
@@ -90,6 +93,64 @@ public class MusicRepository {
     }
 
     public record StoredTrack(int id, String title, int duration, String creatorName, UUID creatorId) {}
+
+    public boolean markTrackUsed(int id, long usedAt) {
+        String sql = "UPDATE music_record SET last_used_at = MAX(last_used_at, ?) WHERE id = ?";
+        try (var connection = dataSource.getConnection(); var statement = connection.prepareStatement(sql)) {
+            statement.setLong(1, usedAt);
+            statement.setInt(2, id);
+            return statement.executeUpdate() != 0;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Couldn't mark track used", e);
+        }
+    }
+
+    public boolean deleteTrack(int id) {
+        String claim = """
+                INSERT OR IGNORE INTO deleted_track_cleanup (track_id)
+                SELECT id FROM music_record WHERE id = ?
+                """;
+        try (var connection = dataSource.getConnection()) {
+            connection.setAutoCommit(false);
+            try (var statement = connection.prepareStatement(claim)) {
+                statement.setInt(1, id);
+                statement.executeUpdate();
+                try (var pending = connection.prepareStatement("SELECT 1 FROM deleted_track_cleanup WHERE track_id = ?")) {
+                    pending.setInt(1, id);
+                    try (var rows = pending.executeQuery()) {
+                        if (!rows.next()) {
+                            connection.rollback();
+                            return false;
+                        }
+                    }
+                }
+                try (var removeLink = connection.prepareStatement("DELETE FROM downloaded_track WHERE track_id = ?");
+                     var removeRecord = connection.prepareStatement("DELETE FROM music_record WHERE id = ?")) {
+                    removeLink.setInt(1, id);
+                    removeLink.executeUpdate();
+                    removeRecord.setInt(1, id);
+                    removeRecord.executeUpdate();
+                }
+                connection.commit();
+                return true;
+            } catch (SQLException e) {
+                connection.rollback();
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Couldn't delete track " + id, e);
+        }
+    }
+
+    public void finishTrackCleanup(int id) {
+        try (var connection = dataSource.getConnection();
+             var statement = connection.prepareStatement("DELETE FROM deleted_track_cleanup WHERE track_id = ?")) {
+            statement.setInt(1, id);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Couldn't complete cleanup for track " + id, e);
+        }
+    }
 
     public void updateRecord(@NotNull String playerName, @NotNull Integer id, @NotNull String newTitle) {
         String update = "UPDATE music_record SET title = ? WHERE id = ? AND creator_nickname = ?";
