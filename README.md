@@ -44,7 +44,7 @@ storage:
 
 ## Cookies
 
-Если сайт требует cookies, установите расширение Cookie-editor на ваш браузер, экспортируйте файл в формате Netscape, положите `cookies.txt` в `plugins/YourMusic/yt_dlp/`.
+Если при скачивании музыки выбрасывает ошибку, скорее всего сайт требует cookies, установите расширение Cookie-editor на ваш браузер, экспортируйте файл в формате Netscape, положите `cookies.txt` в `plugins/YourMusic/yt_dlp/`.
 
 [Инструкция yt-dlp по cookies YouTube](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies)
 
