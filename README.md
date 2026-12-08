@@ -8,9 +8,6 @@ YourMusic превращает аудио из интернета и файлы 
 
 Максимальная длительность трека - 10 минут.
 
-Если сайт требует cookies, установите расширение Cookie-editor на ваш браузер, экспортируйте файл в формате Netscape, положите `cookies.txt` в `plugins/YourMusic/yt_dlp/`.
-[Инструкция yt-dlp по cookies YouTube](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies)
-
 ## Установка Java
 
 Для работы плагина требуется минимальная версия Java 25.
@@ -44,6 +41,12 @@ storage:
 ```
 
 Далее перезапустите плагин, и всё должно заработать. (На бесплатных хостингах второй TCP-порт вам скорее всего не выдадут)
+
+## Cookies
+
+Если сайт требует cookies, установите расширение Cookie-editor на ваш браузер, экспортируйте файл в формате Netscape, положите `cookies.txt` в `plugins/YourMusic/yt_dlp/`.
+
+[Инструкция yt-dlp по cookies YouTube](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies)
 
 ## Импорт файла
 
