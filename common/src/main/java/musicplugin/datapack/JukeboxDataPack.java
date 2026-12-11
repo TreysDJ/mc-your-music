@@ -1,17 +1,17 @@
 package musicplugin.datapack;
 
 import musicplugin.MusicPluginIds;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Registry;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-public class DataPackService {
+public final class JukeboxDataPack {
     public static final int SLOT_COUNT = 1024;
 
-    static void prepare(Path pack) throws IOException {
+    private JukeboxDataPack() {}
+
+    public static void prepare(Path pack) throws IOException {
         Path songs = Files.createDirectories(pack.resolve("data")
                 .resolve(MusicPluginIds.NAMESPACE).resolve("jukebox_song"));
         writeIfChanged(pack.resolve("pack.mcmeta"), """
@@ -39,10 +39,5 @@ public class DataPackService {
         if (!Files.isRegularFile(path) || !Files.readString(path).equals(content)) {
             Files.writeString(path, content);
         }
-    }
-
-    public boolean hasSong(int slot) {
-        return slot >= 1 && slot <= SLOT_COUNT
-                && Registry.JUKEBOX_SONG.get(new NamespacedKey(MusicPluginIds.NAMESPACE, Integer.toString(slot))) != null;
     }
 }

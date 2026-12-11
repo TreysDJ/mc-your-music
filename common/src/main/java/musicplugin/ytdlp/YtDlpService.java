@@ -21,10 +21,12 @@ public class YtDlpService {
     private static final int MAX_METADATA_BYTES = 2 * 1024 * 1024;
     private static final ObjectMapper JSON = new ObjectMapper();
     private final Path downloadFolder;
+    private final Path cookiesFile;
     private final MediaTools tools;
 
     public YtDlpService(Path downloadFolder, boolean autoInstall) throws IOException {
         this.downloadFolder = Files.createDirectories(downloadFolder).toAbsolutePath();
+        this.cookiesFile = this.downloadFolder.resolve("cookies.txt");
         this.tools = new MediaTools(this.downloadFolder.resolveSibling("tools"), autoInstall);
     }
 
@@ -120,8 +122,8 @@ public class YtDlpService {
                     command.addAll(List.of("--js-runtimes", "deno:" + deno));
                 }
             }
-            if (Files.isRegularFile(downloadFolder.resolve("cookies.txt"))) {
-                command.addAll(List.of("--cookies", "cookies.txt"));
+            if (Files.isRegularFile(cookiesFile)) {
+                command.addAll(List.of("--cookies", cookiesFile.toString()));
             }
             command.addAll(List.of(options));
             command.addAll(List.of("--", link));
@@ -172,10 +174,12 @@ public class YtDlpService {
         }
     }
 
-    static IllegalStateException downloadFailure(int exitCode, String output) {
+    private IllegalStateException downloadFailure(int exitCode, String output) {
         if (output.contains("[youtube]") && output.contains("Sign in to confirm")) {
+            Path serverDirectory = Path.of("").toAbsolutePath();
+            Path displayPath = cookiesFile.startsWith(serverDirectory) ? serverDirectory.relativize(cookiesFile) : cookiesFile;
             return new RequestRejected("YouTube запросил вход. Администратор может добавить или обновить "
-                    + "plugins/YourMusic/yt_dlp/cookies.txt. Можно попробовать позже или выбрать другой источник.");
+                    + displayPath + ". Можно попробовать позже или выбрать другой источник.");
         }
         if (output.contains("HTTP Error 429")) {
             return new RequestRejected("Источник ограничил число запросов (HTTP 429). Попробуйте позже.");

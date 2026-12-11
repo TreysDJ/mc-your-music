@@ -1,0 +1,71 @@
+plugins {
+    id 'java'
+    id 'com.gradleup.shadow'
+    id 'net.minecraftforge.gradle' version '7.0.17'
+}
+
+group = 'bro.maks'
+version = '1.0.0'
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
+
+minecraft {
+    runs {
+        register('forgeServer') {
+            mainClass = 'net.minecraftforge.bootstrap.ForgeBootstrap'
+            workingDir = layout.buildDirectory.dir('run')
+            args '--gameDir', '.', '--launchTarget', 'forge_userdev_server', '--nogui'
+            mods.register('yourmusic') {
+                source sourceSets.main
+            }
+        }
+    }
+}
+
+tasks.withType(JavaExec).configureEach {
+    if (name == 'runForgeServer') {
+        standardInput = System.in
+    }
+}
+
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+    mavenCentral()
+}
+
+configurations {
+    bundled
+    implementation.extendsFrom(bundled)
+}
+
+dependencies {
+    implementation minecraft.dependency('net.minecraftforge:forge:26.3-66.1.11')
+    annotationProcessor 'net.minecraftforge:eventbus-validator:7.0.6'
+    bundled project(':common')
+}
+
+tasks.shadowJar {
+    configurations = [project.configurations.bundled]
+    archiveFileName = "mc-your-music-forge-26.3-${project.version}.jar"
+    dependencies {
+        exclude(dependency('org.slf4j:slf4j-api:.*'))
+    }
+    relocate 'com.fasterxml.jackson', 'musicplugin.forge.libs.jackson'
+    relocate 'org.apache.commons', 'musicplugin.forge.libs.commons'
+    relocate 'org.tukaani', 'musicplugin.forge.libs.tukaani'
+    relocate 'org.gagravarr', 'musicplugin.forge.libs.gagravarr'
+    mergeServiceFiles()
+    filesMatching('META-INF/services/**') {
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    }
+}
+
+tasks.assemble {
+    dependsOn tasks.shadowJar
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
