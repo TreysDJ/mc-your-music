@@ -12,6 +12,10 @@ java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(25))
 }
 
+tasks.compileJava {
+    options.release.set(21)
+}
+
 repositories {
     mavenCentral()
     maven {
@@ -21,7 +25,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:26.3.build.273-stable")
+    compileOnly("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
 
     implementation("org.xerial:sqlite-jdbc:3.51.3.0")
     runtimeOnly("org.postgresql:postgresql:42.7.12")
