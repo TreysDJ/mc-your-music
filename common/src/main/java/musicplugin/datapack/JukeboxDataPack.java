@@ -18,8 +18,8 @@ public final class JukeboxDataPack {
                 {
                   "pack": {
                     "description": "YourMusic jukebox songs",
-                    "min_format": [121, 0],
-                    "max_format": [121, 0]
+                    "min_format": [107, 1],
+                    "max_format": [107, 1]
                   }
                 }
                 """);

@@ -41,14 +41,14 @@ configurations {
 }
 
 dependencies {
-    implementation minecraft.dependency('net.minecraftforge:forge:26.3-66.1.11')
+    implementation minecraft.dependency('net.minecraftforge:forge:26.2-65.1.8')
     annotationProcessor 'net.minecraftforge:eventbus-validator:7.0.6'
     bundled project(':common')
 }
 
 tasks.shadowJar {
     configurations = [project.configurations.bundled]
-    archiveFileName = "mc-your-music-forge-26.3-${project.version}.jar"
+    archiveFileName = "mc-your-music-forge-26.2-${project.version}.jar"
     dependencies {
         exclude(dependency('org.slf4j:slf4j-api:.*'))
     }
