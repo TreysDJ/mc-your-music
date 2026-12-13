@@ -6,9 +6,9 @@ plugins {
 }
 
 group = "bro.maks"
-version = "0.0.1"
+version = "1.0.0"
 
-val paperVersion = "26.3"
+val paperVersion = "26.4"
 val serverDirectory = rootProject.layout.projectDirectory.dir("server/paper-$paperVersion")
 
 java {
@@ -24,7 +24,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:$paperVersion.build.273-stable")
+    compileOnly("io.papermc.paper:paper-api:$paperVersion.build.67-alpha")
 
     implementation(project(":common"))
     runtimeOnly("org.postgresql:postgresql:42.7.12")
@@ -63,7 +63,7 @@ tasks.test {
 }
 
 tasks.shadowJar {
-    archiveBaseName.set(rootProject.name)
+    archiveFileName.set("mc-your-music-paper-$paperVersion-${project.version}.jar")
     mergeServiceFiles()
     filesMatching("META-INF/services/**") {
         duplicatesStrategy = DuplicatesStrategy.INCLUDE

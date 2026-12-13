@@ -1,5 +1,5 @@
 modLoader="javafml"
-loaderVersion="[66,67)"
+loaderVersion="[67,68)"
 license="All Rights Reserved"
 
 [[mods]]
@@ -13,6 +13,6 @@ description="Play your own music on Minecraft jukeboxes."
 [[dependencies.yourmusic]]
 modId="minecraft"
 mandatory=true
-versionRange="[26.3]"
+versionRange="[26.4]"
 ordering="NONE"
 side="BOTH"

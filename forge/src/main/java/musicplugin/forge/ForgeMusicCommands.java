@@ -4,18 +4,19 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.permissions.Permissions;
 
 import java.util.function.Supplier;
 
-import static com.mojang.brigadier.arguments.IntegerArgumentType.getInteger;
-import static com.mojang.brigadier.arguments.IntegerArgumentType.integer;
-import static com.mojang.brigadier.arguments.StringArgumentType.getString;
-import static com.mojang.brigadier.arguments.StringArgumentType.greedyString;
-import static com.mojang.brigadier.arguments.StringArgumentType.string;
+import static net.minecraft.commands.arguments.IntegerArgument.getInteger;
+import static net.minecraft.commands.arguments.IntegerArgument.integer;
+import static net.minecraft.commands.arguments.StringArgument.getString;
+import static net.minecraft.commands.arguments.StringArgument.greedyString;
+import static net.minecraft.commands.arguments.StringArgument.string;
 import static net.minecraft.commands.Commands.argument;
+import static net.minecraft.commands.Commands.hasPermission;
 import static net.minecraft.commands.Commands.literal;
 
 final class ForgeMusicCommands {
@@ -26,7 +27,6 @@ final class ForgeMusicCommands {
 
     static void register(CommandDispatcher<CommandSourceStack> dispatcher, Supplier<ForgeMusicService> service) {
         dispatcher.register(literal("music")
-                .requires(source -> source.isPlayer())
                 .then(literal("add").then(argument("link", string()).then(argument("name", greedyString())
                         .executes(ctx -> {
                             var music = getService(service);
@@ -34,7 +34,7 @@ final class ForgeMusicCommands {
                                     getString(ctx, "name"));
                             return 1;
                         }))))
-                .then(literal("import").requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                .then(literal("import").requires(hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                         .then(argument("file", string()).then(argument("name", greedyString()).executes(ctx -> {
                             var music = getService(service);
                             music.importOgg(ctx.getSource().getPlayerOrException(), getString(ctx, "file"),
@@ -62,7 +62,7 @@ final class ForgeMusicCommands {
                                     getString(ctx, "new_title"));
                             return 1;
                         }))))
-                .then(literal("delete").requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                .then(literal("delete").requires(hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                         .then(argument("id", integer(1)).executes(ctx -> {
                             getService(service).delete(ctx.getSource().getPlayerOrException(), getInteger(ctx, "id"));
                             return 1;
