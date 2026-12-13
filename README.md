@@ -15,6 +15,11 @@ YourMusic превращает аудио из интернета и файлы 
 Установите Java 25, вставив в Powershell команду
 `winget install EclipseAdoptium.Temurin.25.JDK`
 
+## Устанка forge клиента для одиночной игры
+
+1. Скачайте [forge нужной версии](https://files.minecraftforge.net/net/minecraftforge/forge/)
+2. Положите в папку mods [forge-jar нужной версии](https://github.com/TreysDJ/mc-your-music/releases)
+
 ## Запуск сервера
 
 ### Paper
@@ -26,10 +31,10 @@ YourMusic превращает аудио из интернета и файлы 
 4. Запустите `start.bat`. После первого запуска появится файл `eula.txt`. Если принимаете условия EULA, укажите `eula=true`.
 5. Скачайте JAR для Paper под вашу версию Minecraft из [релизов YourMusic](https://github.com/TreysDJ/mc-your-music/releases), положите его в `plugins/` и снова запустите сервер. При необходимости создайте папку `plugins/`.
 
-### Forge 26.3
+### Forge
 
-1. Скачайте [установщик Forge 26.3](https://files.minecraftforge.net/net/minecraftforge/forge/index_26.3.html) и выберите **Install server**. YourMusic проверен на Forge 66.1.11.
-2. Скачайте JAR из [релиза YourMusic для Forge 26.3](https://github.com/TreysDJ/mc-your-music/releases/tag/forge-v26.3) и положите его в `mods/` сервера.
+1. Скачайте [установщик Forge](https://files.minecraftforge.net/net/minecraftforge/forge/) и выберите **Install server**.
+2. Скачайте JAR из [релиза YourMusic для Forge](https://github.com/TreysDJ/mc-your-music/releases) и положите его в `mods/` сервера.
 3. Запустите `run.bat` на Windows или `./run.sh` на Linux и macOS. После первого запуска укажите `eula=true` в `eula.txt`, если принимаете условия EULA, и снова запустите сервер.
 
 Приятного прослушивания!
