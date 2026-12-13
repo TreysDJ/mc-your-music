@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "bro.maks"
-version = "0.0.1"
+version = "1.0.0"
 
 java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(25))
@@ -21,7 +21,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("io.papermc.paper:paper-api:26.3.build.273-stable")
+    compileOnly("io.papermc.paper:paper-api:26.4.build.67-alpha")
 
     implementation("org.xerial:sqlite-jdbc:3.51.3.0")
     runtimeOnly("org.postgresql:postgresql:42.7.12")
@@ -67,6 +67,7 @@ tasks.test {
 }
 
 tasks.shadowJar {
+    archiveFileName.set("mc-your-music-paper-26.4-${project.version}.jar")
     mergeServiceFiles()
     filesMatching("META-INF/services/**") {
         duplicatesStrategy = DuplicatesStrategy.INCLUDE
