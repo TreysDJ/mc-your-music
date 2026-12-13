@@ -24,6 +24,7 @@ import net.minecraft.network.protocol.common.ClientboundResourcePackPushPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.EitherHolder;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.JukeboxPlayable;
@@ -160,7 +161,7 @@ final class ForgeMusicService implements AutoCloseable {
     static int trackId(ItemStack disc) {
         JukeboxPlayable playable = disc.get(DataComponents.JUKEBOX_PLAYABLE);
         if (playable != null) {
-            var key = playable.song().unwrapKey().orElse(null);
+            var key = playable.song().key().orElse(null);
             if (key != null && key.identifier().getNamespace().equals(MusicPluginIds.NAMESPACE)) {
                 String path = key.identifier().getPath();
                 if (path.matches("[0-9]{1,4}")) {
@@ -355,7 +356,7 @@ final class ForgeMusicService implements AutoCloseable {
             return;
         }
         ItemStack disc = new ItemStack(Items.MUSIC_DISC_CAT);
-        disc.set(DataComponents.JUKEBOX_PLAYABLE, new JukeboxPlayable(song));
+        disc.set(DataComponents.JUKEBOX_PLAYABLE, new JukeboxPlayable(new EitherHolder<>(song)));
         disc.set(DataComponents.CUSTOM_NAME, Component.literal(track.title()));
         disc.set(DataComponents.LORE, new ItemLore(List.of(
                 Component.literal("Creator: " + track.creatorName()),
