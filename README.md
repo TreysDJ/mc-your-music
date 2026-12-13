@@ -10,7 +10,7 @@ YourMusic превращает аудио из интернета и файлы 
 
 ## Установка Java
 
-Для запуска Paper и Forge на Minecraft 26.x нужна Java 25. На Paper 1.21.11 YourMusic работает с Java 21.
+Для запуска Paper и Forge на Minecraft 26.x нужна Java 25. Для Minecraft 1.21.11 на обеих платформах нужна Java 21.
 
 Установите Java 25, вставив в Powershell команду
 `winget install EclipseAdoptium.Temurin.25.JDK`
@@ -26,10 +26,10 @@ YourMusic превращает аудио из интернета и файлы 
 4. Запустите `start.bat`. После первого запуска появится файл `eula.txt`. Если принимаете условия EULA, укажите `eula=true`.
 5. Скачайте JAR для Paper под вашу версию Minecraft из [релизов YourMusic](https://github.com/TreysDJ/mc-your-music/releases), положите его в `plugins/` и снова запустите сервер. При необходимости создайте папку `plugins/`.
 
-### Forge 26.3
+### Forge 26.1.2
 
-1. Скачайте [установщик Forge 26.3](https://files.minecraftforge.net/net/minecraftforge/forge/index_26.3.html) и выберите **Install server**. YourMusic проверен на Forge 66.1.11.
-2. Скачайте JAR из [релиза YourMusic для Forge 26.3](https://github.com/TreysDJ/mc-your-music/releases/tag/forge-v26.3) и положите его в `mods/` сервера.
+1. Скачайте [установщик Forge 26.1.2](https://files.minecraftforge.net/net/minecraftforge/forge/index_26.1.2.html) и выберите **Install server**. YourMusic проверен на Forge 64.1.5.
+2. Скачайте JAR из [релиза YourMusic для Forge 26.1.2](https://github.com/TreysDJ/mc-your-music/releases/tag/forge-v26.1.2) и положите его в `mods/` сервера.
 3. Запустите `run.bat` на Windows или `./run.sh` на Linux и macOS. После первого запуска укажите `eula=true` в `eula.txt`, если принимаете условия EULA, и снова запустите сервер.
 
 Приятного прослушивания!
@@ -77,4 +77,4 @@ storage:
 
 Для сборки JAR, который можно передать другим администраторам, выполните `.\gradlew.bat shadowJar` на Windows или `./gradlew shadowJar` на Linux и macOS. К релизу на GitHub прикрепите файл `build/libs/mc-your-music-<version>-all.jar`.
 
-Для разработки Forge используйте ветку [`forge/26.3`](https://github.com/TreysDJ/mc-your-music/tree/forge/26.3). На Windows выполните `.\gradlew.bat runForgeServer`, на Linux и macOS — `./gradlew runForgeServer`. Рабочая папка сервера — `forge/build/run/`. Для сборки мода используйте задачу `:forge:shadowJar`. Готовый JAR появится в `forge/build/libs/`.
+Для разработки Forge используйте ветку [`forge/26.1.2`](https://github.com/TreysDJ/mc-your-music/tree/forge/26.1.2). На Windows выполните `.\gradlew.bat runForgeServer`, на Linux и macOS — `./gradlew runForgeServer`. Рабочая папка сервера — `forge/build/run/`. Для сборки мода используйте задачу `:forge:shadowJar`. Готовый JAR появится в `forge/build/libs/`.
